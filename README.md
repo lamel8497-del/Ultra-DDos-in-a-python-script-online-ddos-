@@ -40,3 +40,35 @@ def validate_target(raw_url: str) -> str:
         raise ValueError("User information is not allowed")
 
     return raw_url
+    import ipaddress
+import socket
+from urllib.parse import urlsplit
+
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+
+def validate_local_target(url: str) -> str:
+    parsed = urlsplit(url)
+
+    if parsed.scheme != "http":
+        raise ValueError("Only http:// local targets are allowed")
+    if parsed.username or parsed.password:
+        raise ValueError("Credentials in the URL are not allowed")
+
+    host = parsed.hostname
+    if host not in ALLOWED_HOSTS:
+        raise ValueError("Only 127.0.0.1 or localhost is allowed")
+
+    # Fail closed if localhost resolves to anything other than loopback.
+    if host == "localhost":
+        try:
+            addresses = socket.getaddrinfo("localhost", parsed.port or 80)
+        except socket.gaierror as exc:
+            raise ValueError("localhost could not be resolved") from exc
+
+        if not addresses or any(
+            not ipaddress.ip_address(result[4][0]).is_loopback
+            for result in addresses
+        ):
+            raise ValueError("localhost did not resolve exclusively to loopback")
+
+    return url
